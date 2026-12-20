@@ -342,6 +342,9 @@ local defaults = {
     },
   },
   pr = {
+    -- Close the PR browser tab when opening a PR review.
+    -- When false, the browser stays open and closing the review returns to it.
+    close_browser_on_open = false,
     keys = {
       -- Checkout the selected PR branch locally (`gh pr checkout`).
       -- Set to false or "" to disable.

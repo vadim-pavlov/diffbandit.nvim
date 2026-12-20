@@ -547,7 +547,8 @@ function M.open(config, opts, callbacks)
     reload(false)
   end
 
-  local function close_view()
+  local function close_view(close_opts)
+    close_opts = close_opts or {}
     if view.disposed then
       return
     end
@@ -557,6 +558,7 @@ function M.open(config, opts, callbacks)
       details_timer = nil
     end
     state.unregister_view(view)
+    local cur_tab = vim.api.nvim_get_current_tabpage()
     if vim.api.nvim_tabpage_is_valid(view._tabpage) then
       local tabs = vim.api.nvim_list_tabpages()
       if #tabs == 1 then
@@ -565,7 +567,9 @@ function M.open(config, opts, callbacks)
       pcall(vim.api.nvim_set_current_tabpage, view._tabpage)
       pcall(vim.cmd, "tabclose")
     end
-    if prev_tab and vim.api.nvim_tabpage_is_valid(prev_tab) then
+    if close_opts.replacing and cur_tab ~= view._tabpage and vim.api.nvim_tabpage_is_valid(cur_tab) then
+      pcall(vim.api.nvim_set_current_tabpage, cur_tab)
+    elseif not close_opts.replacing and prev_tab and vim.api.nvim_tabpage_is_valid(prev_tab) then
       pcall(vim.api.nvim_set_current_tabpage, prev_tab)
     end
   end
@@ -576,17 +580,22 @@ function M.open(config, opts, callbacks)
       return
     end
     if type(callbacks.open_pr) == "function" then
-      callbacks.open_pr(pr.number, {
+      local open_opts = {
         root = root,
         repo = repo_info,
         details = view.details_cache[pr.number],
         preferred_path = preferred_path,
-        return_to = {
+      }
+      if config_mod.section(config, "pr").close_browser_on_open then
+        open_opts.replace_view = view
+      else
+        open_opts.return_to = {
           session = view,
           tabpage = view._tabpage,
           context = { number = pr.number },
-        },
-      })
+        }
+      end
+      callbacks.open_pr(pr.number, open_opts)
     end
   end
 
@@ -613,9 +622,7 @@ function M.open(config, opts, callbacks)
     end
   end
 
-  function view:close()
-    close_view()
-  end
+  view.close = close_view
 
   function view:reload()
     reload(true)

@@ -984,6 +984,14 @@ require("diffbandit").setup({
       staged = "▣",
     },
   },
+  pr = {
+    -- Close the PR browser tab when opening a PR review.
+    -- When false, the browser stays open and closing the review returns to it.
+    close_browser_on_open = false,
+    keys = {
+      checkout = "<Space>",
+    },
+  },
 })
 ```
 

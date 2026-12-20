@@ -1296,6 +1296,7 @@ function M.git_pr(number, opts)
     return nil, serr
   end
   review:attach(session)
+  close_replaced_view(opts.replace_view, nil)
   return session, nil
 end
 
