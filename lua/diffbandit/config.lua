@@ -341,6 +341,13 @@ local defaults = {
       close = "q",
     },
   },
+  pr = {
+    keys = {
+      -- Checkout the selected PR branch locally (`gh pr checkout`).
+      -- Set to false or "" to disable.
+      checkout = "<Space>",
+    },
+  },
 }
 
 function M.defaults()

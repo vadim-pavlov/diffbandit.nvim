@@ -633,6 +633,7 @@ function M.open(config, opts, callbacks)
 
   local help_key = config_mod.section(config, "navigation").help_key or "g?"
   local close_key = config_mod.close_key(config)
+  local checkout_key = config_mod.section(config, "pr", "keys").checkout
   local function show_help()
     keyhelp.open(vim.api.nvim_get_current_buf(), { title = "Pull Requests", help_key = help_key, close_key = close_key or false })
   end
@@ -676,7 +677,7 @@ function M.open(config, opts, callbacks)
         nvim.notify_info(string.format("Opened PR #%d in browser", pr.number), "DiffBandit pr")
       end
     end, "PRs", "Open PR in browser")
-    map(buf, "<Space>", function()
+    map(buf, checkout_key, function()
       local pr = selected_pr()
       if not pr then
         return
