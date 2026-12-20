@@ -607,6 +607,20 @@ function M.open(config, opts, callbacks)
     fn({ root = root, replace_view = view, return_tabpage = prev_tab })
   end
 
+  local function checkout_selected_pr()
+    local pr = selected_pr()
+    if not pr then
+      return
+    end
+    local ok, err = gh.checkout_pr(root, pr.number)
+    if not ok then
+      nvim.notify_error(tostring(err), "DiffBandit pr")
+    else
+      nvim.notify_info(string.format("Checked out PR #%d (%s)", pr.number, pr.head_ref), "DiffBandit pr")
+    end
+    return ok
+  end
+
   function view:is_open()
     return is_open()
   end
@@ -685,16 +699,7 @@ function M.open(config, opts, callbacks)
       end
     end, "PRs", "Open PR in browser")
     map(buf, checkout_key, function()
-      local pr = selected_pr()
-      if not pr then
-        return
-      end
-      local ok, err = gh.checkout_pr(root, pr.number)
-      if not ok then
-        nvim.notify_error(tostring(err), "DiffBandit pr")
-      else
-        nvim.notify_info(string.format("Checked out PR #%d (%s)", pr.number, pr.head_ref), "DiffBandit pr")
-      end
+      checkout_selected_pr()
     end, "PRs", "Checkout PR branch locally (gh pr checkout)")
 
     -- Single-workbench-tab switching
@@ -705,7 +710,14 @@ function M.open(config, opts, callbacks)
     map(buf, "O", function() open_workspace("open_reflog") end, "Workspaces", "Switch to Reflog / Ops Time Machine")
   end
 
-  map(list_buf, "<CR>", function() open_review(nil) end, "PRs", "Open selected PR in Review mode")
+  map(list_buf, "<CR>", function()
+    if config_mod.section(config, "pr").checkout_on_review then
+      if not checkout_selected_pr() then
+        return
+      end
+    end
+    open_review(nil)
+  end, "PRs", "Open selected PR in Review mode")
   map(list_buf, "<Tab>", function()
     if vim.api.nvim_win_is_valid(view.preview_win) then
       vim.api.nvim_set_current_win(view.preview_win)
