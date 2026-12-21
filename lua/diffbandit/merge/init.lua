@@ -956,8 +956,8 @@ function Merge:setup_autocmds()
   })
   vim.api.nvim_create_autocmd("TabClosed", {
     group = self.augroup,
-    callback = function(args)
-      if tonumber(args.file) == self.tabpage then
+    callback = function()
+      if not vim.api.nvim_tabpage_is_valid(self.tabpage) then
         self:close(true)
       end
     end,

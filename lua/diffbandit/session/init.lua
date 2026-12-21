@@ -421,8 +421,8 @@ function Session:setup_autocmds()
 
   vim.api.nvim_create_autocmd("TabClosed", {
     group = augroup,
-    callback = function(event)
-      if tonumber(event.file) == self.tabnr then
+    callback = function()
+      if not vim.api.nvim_tabpage_is_valid(self.tabpage) then
         self:dispose()
       end
     end,

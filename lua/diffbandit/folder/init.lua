@@ -453,8 +453,6 @@ end
 function Folder:open_layout()
   nvim.open_tab()
   self.tabpage = vim.api.nvim_get_current_tabpage()
-  self.tabnr = vim.api.nvim_tabpage_get_number(self.tabpage)
-
   self.left_buf = create_buffer("diffbandit-folder-left-" .. tostring(self.id))
   self.gutter_buf = create_buffer("diffbandit-folder-gutter-" .. tostring(self.id))
   self.right_buf = create_buffer("diffbandit-folder-right-" .. tostring(self.id))
@@ -1133,8 +1131,8 @@ function Folder:setup_autocmds()
   self.autocmd_group = augroup
   vim.api.nvim_create_autocmd("TabClosed", {
     group = augroup,
-    callback = function(event)
-      if tonumber(event.file) == self.tabnr then
+    callback = function()
+      if not vim.api.nvim_tabpage_is_valid(self.tabpage) then
         self:dispose()
       end
     end,

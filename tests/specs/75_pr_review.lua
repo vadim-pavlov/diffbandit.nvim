@@ -355,6 +355,13 @@ echo '{}'
       assert_eq(close_browser:is_open(), false, "review_in_new_tab = false closes PR browser when opening review")
       local reopened_session = state_mod.sessions[vim.api.nvim_get_current_tabpage()]
       assert(reopened_session, "PR review session opened")
+      -- Closing a tab opened after the review (e.g. via `gf`) must not dispose
+      -- the review session or close its commit panel when an earlier tab was replaced.
+      assert_eq(reopened_session:open_file(), true, "gf opens file in a new tab from PR review")
+      vim.cmd("q")
+      assert_eq(reopened_session.disposed, false, "closing gf tab does not dispose review session")
+      assert(reopened_session.panel and vim.api.nvim_win_is_valid(reopened_session.panel.nav_win),
+        "commit panel stays open after closing gf tab")
       reopened_session:close()
       local reopened_browser
       for v in pairs(state_mod.views) do
