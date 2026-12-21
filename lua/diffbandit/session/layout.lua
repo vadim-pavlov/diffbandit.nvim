@@ -515,8 +515,6 @@ M._private = { source_buffer_name = source_buffer_name }
 function M.open(session)
   nvim.open_tab()
   session.tabpage = vim.api.nvim_get_current_tabpage()
-  session.tabnr = vim.api.nvim_tabpage_get_number(session.tabpage)
-
   create_buffers(session)
   M.name_source_buffers(session)
   open_windows(session)
