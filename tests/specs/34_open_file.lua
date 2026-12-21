@@ -222,7 +222,7 @@ end
 -- and resumes them when returning to the diff tab.
 do
   local diffbandit = require("diffbandit")
-  local config = require("diffbandit.config").defaults
+  local config = require("diffbandit.config").defaults()
 
   local repo = make_git_repo()
   write_repo_file(repo, "a.txt", { "one", "two", "three" })

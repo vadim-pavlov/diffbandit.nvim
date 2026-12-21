@@ -638,7 +638,9 @@ do
   -- Per-window bar on one pane (LspSaga breadcrumbs).
   local session = start()
   assert_rows_aligned(session, "no winbar")
-  vim.wo[session.right_win].winbar = "crumbs"
+  vim.api.nvim_win_call(session.right_win, function()
+    vim.cmd("noautocmd setlocal winbar=crumbs")
+  end)
   assert_eq(winbar.align(session_layout_mod.winbar_spec(session)), true, "a new pane bar realigns")
   assert_rows_aligned(session, "pane winbar")
   assert_eq(vim.wo[session.right_win].winbar, "crumbs", "the user's bar is kept")
