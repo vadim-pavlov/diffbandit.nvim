@@ -342,9 +342,10 @@ local defaults = {
     },
   },
   pr = {
-    -- Close the PR browser tab when opening a PR review.
-    -- When false, the browser stays open and closing the review returns to it.
-    close_browser_on_open = false,
+    -- Open PR reviews in a new tab, leaving the PR browser tab open in the
+    -- background. When false, the review replaces the PR browser tab and
+    -- reopens it when the review closes.
+    review_in_new_tab = true,
     -- Checkout the selected PR branch locally (`gh pr checkout`) when opening
     -- a PR in review mode from the PR list.
     checkout_on_review = false,

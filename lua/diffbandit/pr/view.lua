@@ -343,7 +343,7 @@ function M.open(config, opts, callbacks)
     preview_win = preview_win,
     preview_buf = preview_buf,
     filter_idx = filter_idx,
-    query = "",
+    query = opts.query or "",
     all_prs = prs,
     visible_prs = prs,
     row_prs = {},
@@ -586,8 +586,23 @@ function M.open(config, opts, callbacks)
         details = view.details_cache[pr.number],
         preferred_path = preferred_path,
       }
-      if config_mod.section(config, "pr").close_browser_on_open then
+      if config_mod.section(config, "pr").review_in_new_tab == false then
         open_opts.replace_view = view
+        if type(callbacks.reopen_prs) == "function" then
+          local reopen_opts = {
+            root = root,
+            filter = gh.FILTERS[view.filter_idx].id,
+            query = view.query,
+            select_number = pr.number,
+            return_tabpage = prev_tab,
+          }
+          open_opts.return_to = {
+            reopen = function()
+              callbacks.reopen_prs(reopen_opts)
+            end,
+            context = { number = pr.number },
+          }
+        end
       else
         open_opts.return_to = {
           session = view,

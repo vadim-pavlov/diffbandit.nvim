@@ -369,7 +369,15 @@ end
 -- left open; with another view open (a commit review opened from the log)
 -- it only closes its own view.
 function M.should_quit_on_close(tabpage)
-  return state.quit_on_close == true and not M.has_live_view(tabpage or vim.api.nvim_get_current_tabpage())
+  if state.quit_on_close ~= true then
+    return false
+  end
+  local tab = tabpage or vim.api.nvim_get_current_tabpage()
+  local session = state.sessions[tab]
+  if session and session.return_to and type(session.return_to.reopen) == "function" then
+    return false
+  end
+  return not M.has_live_view(tab)
 end
 
 local quit_group

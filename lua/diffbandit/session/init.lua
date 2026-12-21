@@ -1838,17 +1838,30 @@ function Session:close()
   if return_to then
     local parent_session = return_to.session
     local parent_tab = return_to.tabpage
+    local parent_live = parent_session and not parent_session.disposed
+      and parent_tab and vim.api.nvim_tabpage_is_valid(parent_tab)
+    -- Reopen before closing this tab: if this is the last tab, closing first
+    -- forces close_tab to leave an empty filler tab behind.
+    local reopened_tab
+    if not parent_live and type(return_to.reopen) == "function" then
+      return_to.reopen(return_to.context or {})
+      local cur = vim.api.nvim_get_current_tabpage()
+      if cur ~= self.tabpage then
+        reopened_tab = cur
+      end
+    end
     if self.tabpage and vim.api.nvim_tabpage_is_valid(self.tabpage) then
       close_tab(self.tabpage)
     else
       self:dispose()
     end
-    if parent_session and not parent_session.disposed
-        and parent_tab and vim.api.nvim_tabpage_is_valid(parent_tab) then
+    if parent_live then
       pcall(vim.api.nvim_set_current_tabpage, parent_tab)
       if type(parent_session.restore_from_child) == "function" then
         parent_session:restore_from_child(return_to.context or {})
       end
+    elseif reopened_tab and vim.api.nvim_tabpage_is_valid(reopened_tab) then
+      pcall(vim.api.nvim_set_current_tabpage, reopened_tab)
     end
     return
   end

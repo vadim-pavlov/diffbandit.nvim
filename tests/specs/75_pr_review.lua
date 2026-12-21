@@ -337,6 +337,37 @@ echo '{}'
       assert_eq(type(cc_map and cc_map.callback), "function", "PR browser binds custom close_key")
       cc_map.callback()
       assert_eq(cbrowser:is_open(), false, "PR browser custom close_key closes view")
+
+      -- 3j. review_in_new_tab = false closes the PR browser on open and reopens it on review close.
+      local db = require("diffbandit")
+      local state_mod = require("diffbandit.state")
+      local prev_cfg = state_mod.get_config()
+      db.setup({ pr = { review_in_new_tab = false } })
+      local close_browser, cb_err = db.git_prs({ root = dir, filter = "open" })
+      assert(close_browser, "PR browser opened with review_in_new_tab = false: " .. tostring(cb_err))
+      local tabs_before_review = #vim.api.nvim_list_tabpages()
+      local cr_map
+      vim.api.nvim_buf_call(close_browser.list_buf, function()
+        cr_map = vim.fn.maparg("<CR>", "n", false, true)
+      end)
+      assert_eq(type(cr_map and cr_map.callback), "function", "PR browser binds <CR>")
+      cr_map.callback()
+      assert_eq(close_browser:is_open(), false, "review_in_new_tab = false closes PR browser when opening review")
+      local reopened_session = state_mod.sessions[vim.api.nvim_get_current_tabpage()]
+      assert(reopened_session, "PR review session opened")
+      reopened_session:close()
+      local reopened_browser
+      for v in pairs(state_mod.views) do
+        if v.kind == "prs" and v:is_open() then
+          reopened_browser = v
+          break
+        end
+      end
+      assert(reopened_browser, "closing PR review reopens PR browser when review_in_new_tab is false")
+      assert_eq(#vim.api.nvim_list_tabpages(), tabs_before_review, "reopening PR browser leaves no stray tab")
+      assert_eq(vim.api.nvim_get_current_tabpage(), reopened_browser:tabpage(), "reopened PR browser is focused")
+      reopened_browser:close()
+      state_mod.set_config(prev_cfg)
     end)
 
     vim.env.DIFFBANDIT_GH_BIN = prev_gh

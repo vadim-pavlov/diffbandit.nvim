@@ -1215,6 +1215,12 @@ function M.git_prs(opts)
         nvim.notify_error(tostring(serr), "DiffBandit pr")
       end
     end,
+    reopen_prs = function(reopen_opts)
+      local rview, rerr = M.git_prs(reopen_opts)
+      if not rview and rerr then
+        nvim.notify_error(tostring(rerr), "DiffBandit pr")
+      end
+    end,
     open_log = function(action_opts)
       local browser, lerr = M.git_log(action_opts)
       if not browser and lerr then
