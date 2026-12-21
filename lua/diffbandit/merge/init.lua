@@ -865,7 +865,7 @@ function Merge:setup_autocmds()
   -- after the handlers have run. BufEnter covers queue hops that swap the
   -- result/source buffers under plugins that bind from a scheduled attach.
   local function reassert_merge_maps(args)
-    if self.disposed then
+    if self.disposed or vim.api.nvim_get_current_tabpage() ~= self.tabpage then
       return
     end
     if args.buf == self.local_buf or args.buf == self.result_buf or args.buf == self.remote_buf then
@@ -879,6 +879,22 @@ function Merge:setup_autocmds()
   vim.api.nvim_create_autocmd("BufEnter", {
     group = self.augroup,
     callback = reassert_merge_maps,
+  })
+  vim.api.nvim_create_autocmd("TabLeave", {
+    group = self.augroup,
+    callback = function()
+      if not self.disposed and vim.api.nvim_get_current_tabpage() == self.tabpage then
+        keymaps.suspend(self)
+      end
+    end,
+  })
+  vim.api.nvim_create_autocmd("TabEnter", {
+    group = self.augroup,
+    callback = function()
+      if not self.disposed and vim.api.nvim_get_current_tabpage() == self.tabpage then
+        keymaps.resume(self)
+      end
+    end,
   })
   -- Breadcrumb plugins set a pane's winbar lazily; keep the gutters on the
   -- same bar row.

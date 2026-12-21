@@ -55,7 +55,7 @@ end
 -- buffer. A foreign map that shadowed ours becomes the new restore target so
 -- it survives clear() once the session closes.
 function M.reassert(host, buf)
-  if not (host.keymap_backups and buf and vim.api.nvim_buf_is_valid(buf)) then
+  if not (host.keymap_backups and not host.keymaps_suspended and buf and vim.api.nvim_buf_is_valid(buf)) then
     return
   end
   for _, backup in pairs(host.keymap_backups) do
@@ -77,7 +77,7 @@ end
 -- the next tick so DiffBandit keeps hunk/file navigation while the tab is open.
 function M.reassert_later(host, bufs)
   vim.schedule(function()
-    if not host or host.disposed then
+    if not host or host.disposed or host.keymaps_suspended then
       return
     end
     for i = 1, #(bufs or {}) do
@@ -86,32 +86,75 @@ function M.reassert_later(host, bufs)
   end)
 end
 
-function M.clear(host)
+local function restore_backup(backup)
+  local buf = backup.buf
+  if not (buf and vim.api.nvim_buf_is_valid(buf)) then
+    return
+  end
+  pcall(vim.keymap.del, backup.mode, backup.lhs, { buffer = buf })
+  local previous = backup.previous
+  if previous and previous ~= false then
+    local rhs = previous.callback or previous.rhs
+    if rhs and rhs ~= "" then
+      pcall(vim.keymap.set, backup.mode, backup.lhs, rhs, {
+        buffer = buf,
+        noremap = previous.noremap == 1,
+        silent = previous.silent == 1,
+        expr = previous.expr == 1,
+        nowait = previous.nowait == 1,
+        script = previous.script == 1,
+        desc = previous.desc,
+      })
+    end
+  end
+end
+
+-- Temporarily uninstall the host's buffer-local maps (restoring any shadowed
+-- maps) without discarding backups, e.g. while another tab is active.
+function M.suspend(host)
+  if not host.keymap_backups or host.keymaps_suspended then
+    return
+  end
+  host.keymaps_suspended = true
+  for _, backup in pairs(host.keymap_backups) do
+    restore_backup(backup)
+  end
+end
+
+-- Re-install maps previously suspended by M.suspend().
+function M.resume(host)
+  if not host.keymaps_suspended then
+    return
+  end
+  host.keymaps_suspended = nil
   if not host.keymap_backups then
     return
   end
   for _, backup in pairs(host.keymap_backups) do
     local buf = backup.buf
-    if buf and vim.api.nvim_buf_is_valid(buf) then
-      pcall(vim.keymap.del, backup.mode, backup.lhs, { buffer = buf })
-      local previous = backup.previous
-      if previous and previous ~= false then
-        local rhs = previous.callback or previous.rhs
-        if rhs and rhs ~= "" then
-          pcall(vim.keymap.set, backup.mode, backup.lhs, rhs, {
-            buffer = buf,
-            noremap = previous.noremap == 1,
-            silent = previous.silent == 1,
-            expr = previous.expr == 1,
-            nowait = previous.nowait == 1,
-            script = previous.script == 1,
-            desc = previous.desc,
-          })
-        end
+    if buf and vim.api.nvim_buf_is_valid(buf) and backup.rhs ~= nil then
+      local current = existing_buffer_keymap(backup.mode, buf, backup.lhs)
+      if not map_matches_rhs(current, backup.rhs) then
+        backup.previous = current or false
+        vim.keymap.set(backup.mode, backup.lhs, backup.rhs,
+          vim.tbl_extend("force", backup.opts or {}, { buffer = buf }))
       end
     end
   end
+end
+
+function M.clear(host)
+  if not host.keymap_backups then
+    host.keymaps_suspended = nil
+    return
+  end
+  if not host.keymaps_suspended then
+    for _, backup in pairs(host.keymap_backups) do
+      restore_backup(backup)
+    end
+  end
   host.keymap_backups = nil
+  host.keymaps_suspended = nil
 end
 
 return M

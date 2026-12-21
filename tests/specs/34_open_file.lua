@@ -216,3 +216,54 @@ do
   end
   vim.fn.delete(repo, "rf")
 end
+
+-- Opening the diffed file in a new tab with gf suspends DiffBandit's
+-- buffer-local keymaps while in the new tab (restoring any pre-existing map)
+-- and resumes them when returning to the diff tab.
+do
+  local diffbandit = require("diffbandit")
+  local config = require("diffbandit.config").defaults
+
+  local repo = make_git_repo()
+  write_repo_file(repo, "a.txt", { "one", "two", "three" })
+  commit_baseline(repo)
+  write_repo_file(repo, "a.txt", { "one", "TWO", "three" })
+
+  -- Pre-load the buffer with a user map on ]c so we verify it is restored
+  -- in the gf tab and re-shadowed on return to the diff tab.
+  vim.cmd("edit " .. vim.fn.fnameescape(repo .. "/a.txt"))
+  local file_buf = vim.api.nvim_get_current_buf()
+  local user_called = false
+  local user_fn = function() user_called = true end
+  local next_hunk = config.navigation.hunk_keys.next
+  local close_key = config.navigation.close_key
+  vim.keymap.set("n", next_hunk, user_fn, { buffer = file_buf })
+
+  local session = assert(diffbandit.git({ root = repo }))
+  assert_eq(session.right_buf, file_buf, "editable right reuses the loaded file buffer")
+  assert_ne(buffer_keymap_callback(file_buf, "n", next_hunk), user_fn, "DiffBandit shadows ]c in the diff tab")
+  assert(buffer_keymap_callback(file_buf, "n", close_key), "DiffBandit maps q in the diff tab")
+
+  vim.api.nvim_set_current_win(session.right_win)
+  assert_eq(session:open_file(), true, "gf opens the file in a new tab")
+  assert_eq(vim.api.nvim_get_current_buf(), file_buf, "the new tab shows the same buffer")
+  assert_eq(buffer_keymap_callback(file_buf, "n", close_key), nil, "DiffBandit's q map is suspended in the new tab")
+  assert_eq(buffer_keymap_callback(file_buf, "n", next_hunk), user_fn, "the user's ]c map is restored in the new tab")
+  buffer_keymap_callback(file_buf, "n", next_hunk)()
+  assert_eq(user_called, true, "the restored user map runs in the new tab")
+
+  -- Switching back to the diff tab resumes DiffBandit's keymaps.
+  vim.api.nvim_set_current_tabpage(session.tabpage)
+  assert(buffer_keymap_callback(file_buf, "n", close_key), "DiffBandit's q map resumes in the diff tab")
+  assert_ne(buffer_keymap_callback(file_buf, "n", next_hunk), user_fn, "DiffBandit re-shadows ]c in the diff tab")
+
+  -- Closing the diff tab while suspended still leaves the user's map intact.
+  vim.cmd("tabnext")
+  session:close()
+  assert_eq(buffer_keymap_callback(file_buf, "n", close_key), nil, "q stays clear after close")
+  assert_eq(buffer_keymap_callback(file_buf, "n", next_hunk), user_fn, "user's ]c stays restored after close")
+
+  vim.cmd("tabclose")
+  pcall(vim.cmd, "bwipeout! " .. file_buf)
+  vim.fn.delete(repo, "rf")
+end

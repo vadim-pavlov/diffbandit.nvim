@@ -651,7 +651,7 @@ function Session:setup_autocmds()
   -- after the handlers have run. BufEnter covers git file-queue swaps where
   -- gitsigns (and similar) bind ]c from a scheduled attach, not LspAttach.
   local function reassert_source_maps(args)
-    if self.disposed then
+    if self.disposed or vim.api.nvim_get_current_tabpage() ~= self.tabpage then
       return
     end
     if args.buf == self.left_buf or args.buf == self.right_buf then
@@ -665,6 +665,25 @@ function Session:setup_autocmds()
   vim.api.nvim_create_autocmd("BufEnter", {
     group = augroup,
     callback = reassert_source_maps,
+  })
+  -- Editable panes share the user's real file buffer, which may also be shown
+  -- in another tab (e.g. opened via gf). Suspend DiffBandit's buffer-local
+  -- maps when leaving this tab and restore them when returning.
+  vim.api.nvim_create_autocmd("TabLeave", {
+    group = augroup,
+    callback = function()
+      if not self.disposed and vim.api.nvim_get_current_tabpage() == self.tabpage then
+        keymaps.suspend(self)
+      end
+    end,
+  })
+  vim.api.nvim_create_autocmd("TabEnter", {
+    group = augroup,
+    callback = function()
+      if not self.disposed and vim.api.nvim_get_current_tabpage() == self.tabpage then
+        keymaps.resume(self)
+      end
+    end,
   })
   vim.api.nvim_create_autocmd("WinEnter", {
     group = augroup,
